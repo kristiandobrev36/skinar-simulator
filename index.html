@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <title>SKINAR RPG: DISTRICT WAR</title>
+    <style>
+        :root { --red: #e74c3c; --bg: #0a0a0a; --panel: #161616; --text: #dcdcdc; }
+        body { background: var(--bg); color: var(--text); font-family: 'Consolas', monospace; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* NOKIA 3310 */
+        #phone { width: 300px; background: #2c3e50; border: 10px solid #34495e; border-radius: 35px; margin: 15px; display: flex; flex-direction: column; box-shadow: 0 0 30px #000; z-index: 20; }
+        #phone-screen { flex-grow: 1; background: #95a5a6; margin: 12px; border-radius: 5px; padding: 10px; color: #111; display: flex; flex-direction: column; }
+        .app-btn { background: #7f8c8d; margin-bottom: 5px; padding: 8px; text-align: center; cursor: pointer; border: 1px solid #333; font-weight: bold; font-size: 12px; }
+        .app-btn:hover { background: #333; color: #95a5a6; }
+
+        /* ИГРОВА ЗОНА */
+        #main-container { flex-grow: 1; display: flex; flex-direction: column; position: relative; }
+        #top-bar { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--panel); padding: 10px; border-bottom: 2px solid #333; }
+        .stat { text-align: center; font-weight: bold; }
+        .stat-lbl { font-size: 9px; color: #666; }
+
+        /* ЕКШЪН МОДУЛ */
+        #action-map { display: none; width: 100%; height: 500px; background: #111; position: relative; overflow: hidden; border: 3px solid var(--red); }
+        .ent { position: absolute; width: 30px; height: 30px; border-radius: 3px; font-size: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        #hero { background: var(--red); border: 2px solid #fff; z-index: 10; }
+        .bad-guy { background: #3498db; }
+
+        /* ДИАЛОЗИ */
+        #dialogue-box { height: 180px; background: #000; padding: 15px; overflow-y: auto; border-top: 2px solid #333; font-size: 14px; }
+        .name { color: var(--red); font-weight: bold; }
+        .msg { font-style: italic; }
+
+        #tutorial { position: absolute; bottom: 200px; right: 20px; background: rgba(0,0,0,0.7); padding: 10px; font-size: 12px; display: none;}
+    </style>
+</head>
+<body>
+
+<div id="phone">
+    <div style="height:20px; background:#000; color:white; font-size:9px; text-align:center;">MTEL | 14:88</div>
+    <div id="phone-screen">
+        <div style="font-weight:bold; text-align:center; border-bottom:1px solid #333;">МЕНЮ</div>
+        <div class="app-btn" onclick="showTab('jobs')">РАБОТА</div>
+        <div class="app-btn" onclick="showTab('missions')">МИСИИ (SMS)</div>
+        <div class="app-btn" onclick="showTab('shop')">МАГАЗИН</div>
+        <div class="app-btn" onclick="goSleep()" style="background:#27ae60; color:white; margin-top:auto;">БАЗА (СЪН)</div>
+        <div id="app-info" style="font-size:10px; margin-top:5px; color:#222;"></div>
+    </div>
+</div>
+
+<div id="main-container">
+    <div id="top-bar">
+        <div class="stat"><div class="stat-lbl">HP</div><span id="hp">100</span></div>
+        <div class="stat"><div class="stat-lbl">CASH</div><span id="cash">20</span></div>
+        <div class="stat"><div class="stat-lbl">XP</div><span id="xp">0</span></div>
+        <div class="stat"><div class="stat-lbl">HEAT</div><span id="heat">0</span></div>
+    </div>
+
+    <div id="action-map">
+        <div id="hero" class="ent">Я</div>
+    </div>
+
+    <div id="tutorial">WASD - Движение | SPACE - Удар!</div>
+
+    <div id="dialogue-box">
+        <span class="name">МОЗЪКА:</span> <span class="msg">"Ей, малкия! Гледай телефона. Имаме работа в квартала."</span>
+    </div>
+</div>
+
+<script>
+    let p = { hp: 100, cash: 20, xp: 0, heat: 0, items: [], inAction: false, x: 250, y: 250 };
+    let enemies = [];
+    let keys = {};
+
+    function say(name, text) {
+        const box = document.getElementById('dialogue-box');
+        box.innerHTML = `<div><span class="name">${name.toUpperCase()}:</span> <span class="msg">"${text}"</span></div>` + box.innerHTML;
+    }
+
+    function update() {
+        document.getElementById('hp').innerText = Math.floor(p.hp);
+        document.getElementById('cash').innerText = p.cash;
+        document.getElementById('xp').innerText = p.xp;
+        document.getElementById('heat').innerText = p.heat;
+        if(p.hp <= 0) { alert("В болница си. Играта свърши."); location.reload(); }
+    }
+
+    function showTab(t) {
+        let h = "";
+        const info = document.getElementById('app-info');
+        if(t === 'jobs') h = `<button onclick="doJob()">Строеж (+15лв)</button>`;
+        else if(t === 'missions') h = `<button onclick="startMission()">УЛИЧНА АКЦИЯ (Екшън)</button>`;
+        else if(t === 'shop') h = `<button onclick="buy('бомбър', 60)">Бомбър (60лв)</button>`;
+        info.innerHTML = h;
+    }
+
+    function doJob() {
+        p.cash += 15; p.xp += 5;
+        say("Ти", "Мъкнах тухли цял ден. Писна ми.");
+        update();
+    }
+
+    function goSleep() {
+        p.hp = 100; p.heat = Math.max(0, p.heat - 20);
+        say("Майка ти", "Пак се прибираш посред нощ! Лягай!");
+        update();
+    }
+
+    function startMission() {
+        p.inAction = true;
+        document.getElementById('action-map').style.display = 'block';
+        document.getElementById('tutorial').style.display = 'block';
+        say("СТАРИЯ", "Отивай в Люлин и им покажи кои сме! Бий ги със SPACE!");
+        spawnEnemies();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function spawnEnemies() {
+        const map = document.getElementById('action-map');
+        for(let i=0; i<5; i++) {
+            let e = { x: Math.random()*500, y: Math.random()*400, el: document.createElement('div'), dead: false };
+            e.el.className = 'ent bad-guy'; e.el.innerText = 'В';
+            map.appendChild(e.el);
+            enemies.push(e);
+        }
+    }
+
+    window.onkeydown = e => keys[e.code] = true;
+    window.onkeyup = e => keys[e.code] = false;
+
+    function gameLoop() {
+        if(!p.inAction) return;
+        const hero = document.getElementById('hero');
+        if(keys['KeyW']) p.y -= 4; if(keys['KeyS']) p.y += 4;
+        if(keys['KeyA']) p.x -= 4; if(keys['KeyD']) p.x += 4;
+        
+        hero.style.left = p.x + 'px'; hero.style.top = p.y + 'px';
+
+        enemies.forEach(e => {
+            if(e.dead) return;
+            e.el.style.left = e.x + 'px'; e.el.style.top = e.y + 'px';
+            let d = Math.hypot(p.x - e.x, p.y - e.y);
+            if(d < 40 && keys['Space']) {
+                e.dead = true; e.el.style.display = 'none';
+                p.xp += 20; p.heat += 5; say("Ти", "Тоя го сгънах!"); update();
+            }
+            if(d < 30) p.hp -= 0.2; // Враговете те удрят
+        });
+
+        if(enemies.every(e => e.dead)) {
+            p.inAction = false;
+            document.getElementById('action-map').style.display = 'none';
+            document.getElementById('tutorial').style.display = 'none';
+            say("СТАРИЯ", "Добра работа, малкия! Почивай сега.");
+            enemies = [];
+        }
+        update();
+        requestAnimationFrame(gameLoop);
+    }
+
+    update();
+</script>
+</body>
+</html>
